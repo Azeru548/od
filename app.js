@@ -7,7 +7,7 @@
 'use strict';
 
 const STORE_KEY = 'security-dues.v1';
-const APP_VERSION = '1.1.1';
+const APP_VERSION = '1.1.2';
 
 /* Personal ledger starts billing from June 2025, including new households. */
 const DEFAULT_BILLING_START = '2025-06';
@@ -108,13 +108,20 @@ function daysSince(iso) {
 
 /* ---------- money ---------- */
 
+/* A past bad write stored the naira sign as mojibake (â‚¦). Repair it wherever
+   currency is read, so cached or synced copies display and re-save correctly. */
+function cleanCurrency(value) {
+  const cur = String(value || '');
+  return cur === '\u00e2\u201a\u00a6' ? '\u20a6' : cur;
+}
+
 function currency() {
-  return state.settings.currency || '';
+  return cleanCurrency(state.settings.currency);
 }
 
 function money(value, { compact = false } = {}) {
   const n = Number(value) || 0;
-  const cur = String(state.settings.currency || '').replace(/[<>&"']/g, '');
+  const cur = cleanCurrency(state.settings.currency).replace(/[<>&"']/g, '');
   const frac = Math.abs(n % 1) > 0.004;
   let text;
 
@@ -163,7 +170,7 @@ function loadState() {
     return {
       ...base,
       ...parsed,
-      settings: { ...base.settings, ...(parsed.settings || {}) },
+      settings: { ...base.settings, ...(parsed.settings || {}), currency: cleanCurrency((parsed.settings || {}).currency) || base.settings.currency },
       residents: Array.isArray(parsed.residents) ? parsed.residents : [],
       payments: Array.isArray(parsed.payments) ? parsed.payments : []
     };
@@ -368,7 +375,7 @@ function adoptState(parsed, updatedAt) {
   state = {
     ...base,
     ...parsed,
-    settings: { ...base.settings, ...(parsed.settings || {}) },
+    settings: { ...base.settings, ...(parsed.settings || {}), currency: cleanCurrency((parsed.settings || {}).currency) || base.settings.currency },
     residents: Array.isArray(parsed.residents) ? parsed.residents : [],
     payments: Array.isArray(parsed.payments) ? parsed.payments : []
   };
