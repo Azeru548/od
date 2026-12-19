@@ -1,6 +1,6 @@
 /* Security Dues — service worker
    Offline-first shell cache. Bump VERSION when shipping changes. */
-const VERSION = 'v1.1.2';
+const VERSION = 'v1.1.3';
 const CACHE = 'security-dues-personal-' + VERSION;
 
 const ASSETS = [
