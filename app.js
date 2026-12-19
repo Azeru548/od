@@ -7,7 +7,11 @@
 'use strict';
 
 const STORE_KEY = 'security-dues.v1';
-const APP_VERSION = '1.0.8';
+const APP_VERSION = '1.0.9';
+
+/* Advance payments can be recorded through September 2027 (client request).
+   After that the rolling 3-months-ahead window takes over again. */
+const PAYMENT_HORIZON = '2027-09';
 
 /* ---------- small helpers ---------- */
 
@@ -1606,6 +1610,15 @@ function toast(message, tone = '') {
 
 /* ---------- payment modal ---------- */
 
+/* Last month a payment may be recorded for: the client-requested horizon
+   (Sep 2027), or the usual 3 months ahead once that date has passed. A
+   household whose billing already ended keeps their own end month. */
+function paymentHorizonEnd(resident, cur = monthKeyOf()) {
+  if (resident && resident.billingEnd && resident.billingEnd < cur) return resident.billingEnd;
+  const rolling = addMonths(cur, 3);
+  return rolling > PAYMENT_HORIZON ? rolling : PAYMENT_HORIZON;
+}
+
 function defaultMonthFor(resident) {
   const cur = monthKeyOf();
   if (!resident) return cur;
@@ -1616,7 +1629,7 @@ function defaultMonthFor(resident) {
     const kind = statusOf(resident, m).kind;
     if (kind === 'unpaid' || kind === 'partial') return m;
   }
-  for (const m of monthsRange(cur, addMonths(cur, 3))) {
+  for (const m of monthsRange(cur, paymentHorizonEnd(resident, cur))) {
     if (isBilled(resident, m) && statusOf(resident, m).kind !== 'paid') return m;
   }
   return cur;
@@ -1726,7 +1739,7 @@ function openPaymentModal({ residentId = null, month = null, editId = null } = {
       function billableMonths(r) {
         if (!r) return [];
         const cur = monthKeyOf();
-        const end = r.billingEnd && r.billingEnd < cur ? r.billingEnd : addMonths(cur, 3);
+        const end = paymentHorizonEnd(r, cur);
         const start = r.billingStart || cur;
         let list = monthsRange(start, end);
         if (list.length > 120) list = list.slice(-120);
